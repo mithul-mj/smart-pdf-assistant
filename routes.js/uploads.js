@@ -4,6 +4,7 @@ import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
 import { QdrantVectorStore } from '@langchain/qdrant';
+import { getCurrentGeminiKey, rotateGeminiKey, getTotalKeys } from './keyManager.js';
 
 
 const router = express.Router();
@@ -41,22 +42,43 @@ router.post('/', (req, res) => {
             });
             const docs = await splitter.splitDocuments(rawDocs);
 
-            const embeddings = new GoogleGenerativeAIEmbeddings({
-                model: 'gemini-embedding-001',
-                apiKey: process.env.GEMINI_API_KEY,
-            });
+            let attempt = 0;
+            const maxAttempts = getTotalKeys();
 
-            const collectionName = `pdf_${Date.now()}`;
+            while (attempt < maxAttempts) {
+                try {
+                    const embeddings = new GoogleGenerativeAIEmbeddings({
+                        model: 'gemini-embedding-001',
+                        apiKey: getCurrentGeminiKey(),
+                    });
 
-            await QdrantVectorStore.fromDocuments(docs, embeddings, {
-                url: process.env.QDRANT_URL,
-                apiKey: process.env.QDRANT_API_KEY,
-                collectionName,
-            });
+                    const collectionName = `pdf_${Date.now()}`;
 
-            res.json({ success: true, collectionName });
+                    // This is where a 429 will happen (when calculating embeddings for docs)
+                    await QdrantVectorStore.fromDocuments(docs, embeddings, {
+                        url: process.env.QDRANT_URL,
+                        apiKey: process.env.QDRANT_API_KEY,
+                        collectionName,
+                    });
+
+                    return res.json({ success: true, collectionName });
+
+                } catch (err) {
+                    if (err.message && err.message.includes('429')) {
+                        attempt++;
+                        if (attempt < maxAttempts) {
+                            rotateGeminiKey();
+                            continue;
+                        } else {
+                            throw new Error('All API keys have reached their rate limits. Please try again later.');
+                        }
+                    }
+                    throw err;
+                }
+            }
+
         } catch (error) {
-            console.error('Upload error', error);
+            console.error('Upload error:', error);
             res.status(500).json({ error: error.message });
         }
     });

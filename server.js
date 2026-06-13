@@ -23,6 +23,7 @@ app.get('/', (req, res) => {
     res.sendFile(join(__dirname, 'index.html'));
 });
 app.use('/api/upload', uploadRoute);
+
 app.use('/api/chat', chatRoute);
 
 app.listen(PORT, () => {
