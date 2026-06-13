@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PDF Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f0f13;
+            color: #e2e8f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 750px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding: 24px;
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a78bfa, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+
+        .upload-box {
+            border: 2px dashed #374151;
+            border-radius: 16px;
+            padding: 28px;
+            text-align: center;
+            transition: border-color 0.2s;
+            background: #1a1a24;
+        }
+
+        .upload-box.ready {
+            border-color: #a78bfa;
+            background: #1e1b2e;
+        }
+
+        .upload-box p {
+            color: #9ca3af;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .btn-upload {
+            display: inline-block;
+            padding: 10px 24px;
+            background: linear-gradient(135deg, #7c3aed, #3b82f6);
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        .btn-upload:hover {
+            opacity: 0.85;
+        }
+
+        #uploadStatus {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #a78bfa;
+            min-height: 18px;
+        }
+
+        .chat-box {
+            flex: 1;
+            background: #1a1a24;
+            border-radius: 16px;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border: 1px solid #2d2d3d;
+        }
+
+        /* Custom scrollbar */
+        .chat-box::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-box::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 999px;
+            transition: background 0.2s;
+        }
+
+        .chat-box::-webkit-scrollbar-thumb:hover {
+            background: #7c3aed;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #7c3aed, #3b82f6);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant {
+            background: #252535;
+            color: #e2e8f0;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            border: 1px solid #2d2d3d;
+        }
+
+        .message.thinking {
+            background: #252535;
+            color: #6b7280;
+            align-self: flex-start;
+            font-style: italic;
+            border: 1px solid #2d2d3d;
+        }
+
+        .empty-state {
+            color: #4b5563;
+            text-align: center;
+            margin: auto;
+            font-size: 14px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        #questionInput {
+            flex: 1;
+            padding: 14px 18px;
+            background: #1a1a24;
+            border: 1px solid #2d2d3d;
+            border-radius: 12px;
+            color: #e2e8f0;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        #questionInput:focus {
+            border-color: #7c3aed;
+        }
+
+        #questionInput::placeholder {
+            color: #4b5563;
+        }
+
+        #sendBtn {
+            padding: 14px 22px;
+            background: linear-gradient(135deg, #7c3aed, #3b82f6);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: opacity 0.2s;
+            min-width: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #sendBtn:hover {
+            opacity: 0.85;
+        }
+
+        /* 3-dot loading animation */
+        .dots {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .dots span {
+            width: 6px;
+            height: 6px;
+            background: white;
+            border-radius: 50%;
+            animation: bounce 1s infinite;
+        }
+
+        .dots span:nth-child(2) { animation-delay: 0.15s; }
+        .dots span:nth-child(3) { animation-delay: 0.3s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0.7); opacity: 0.5; }
+            40%            { transform: scale(1);   opacity: 1; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <h1>📄 Smart PDF Assistant</h1>
+
+        <div class="upload-box" id="uploadBox">
+            <label class="btn-upload" for="fileInput">Choose PDF</label>
+            <input type="file" id="fileInput" accept=".pdf">
+            <p id="fileName">No file selected</p>
+            <div id="uploadStatus"></div>
+        </div>
+
+        <div class="chat-box" id="chatBox">
+            <div class="empty-state" id="emptyState">Upload a PDF to start asking questions</div>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="questionInput" placeholder="Ask a question about your PDF..." disabled>
+            <button id="sendBtn" disabled id="sendBtn">➤</button>
+        </div>
+    </div>
+
+    <script>
+        let collectionName = null;
+        let isLoading = false;
+
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const uploadBox = document.getElementById('uploadBox');
+        const chatBox = document.getElementById('chatBox');
+        const emptyState = document.getElementById('emptyState');
+        const questionInput = document.getElementById('questionInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            fileName.textContent = file.name;
+            uploadStatus.textContent = '⏳ Processing PDF...';
+
+            const formData = new FormData();
+            formData.append('pdf', file);
+
+            try {
+                // axios auto-handles multipart headers for FormData
+                const { data } = await axios.post('/api/upload', formData);
+
+                collectionName = data.collectionName;
+                uploadStatus.textContent = '✅ Ready! Ask your questions below.';
+                uploadBox.classList.add('ready');
+
+                questionInput.disabled = false;
+                sendBtn.disabled = false;
+                questionInput.focus();
+                if (emptyState) emptyState.remove();
+
+            } catch (err) {
+                const msg = err.response?.data?.error || err.message;
+                uploadStatus.textContent = '❌ Error: ' + msg;
+            }
+        });
+
+        function setLoading(state) {
+            isLoading = state;
+            if (state) {
+                // Show 3-dot animation on button
+                sendBtn.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+            } else {
+                // Restore arrow icon
+                sendBtn.innerHTML = '➤';
+            }
+        }
+
+        async function sendMessage() {
+            const question = questionInput.value.trim();
+            // Block if already loading or no PDF uploaded
+            if (!question || !collectionName || isLoading) return;
+
+            addMessage(question, 'user');
+            questionInput.value = '';
+
+            const thinking = addMessage('Thinking...', 'thinking');
+            setLoading(true);
+
+            try {
+                // axios auto-sets Content-Type: application/json for plain objects
+                const { data } = await axios.post('/api/chat', { question, collectionName });
+                thinking.remove();
+                addMessage(data.answer, 'assistant');
+
+            } catch (err) {
+                thinking.remove();
+                const msg = err.response?.data?.error || err.message;
+                addMessage('❌ Error: ' + msg, 'assistant');
+            }
+
+            setLoading(false);
+            questionInput.focus();
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        questionInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        function addMessage(text, role) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return div;
+        }
+    </script>
+</body>
+
+</html>
